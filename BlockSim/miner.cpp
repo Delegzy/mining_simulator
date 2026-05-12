@@ -28,7 +28,17 @@
 #include <sstream>
 #include <limits>
 
-Miner::Miner(MinerParameters params_, const Strategy &strategy_) : strategy(strategy_), params(params_) { }
+Miner::Miner(MinerParameters params_, const Strategy &strategy_) : strategy(strategy_), params(params_) {
+    Personality p;
+    switch (params.number % 4) {
+        case 0: p = Personality::Aggressive; break;
+        case 1: p = Personality::Greedy; break;
+        case 2: p = Personality::Analytical; break;
+        case 3: p = Personality::Cautious; break;
+        default: p = Personality::Analytical; break;
+    }
+    journaler = std::make_unique<Journaler>(params.name, p);
+}
 
 Miner::~Miner() = default;
 
@@ -43,6 +53,7 @@ void Miner::reset(const Blockchain &blockchain) {
 }
 
 void Miner::changeStrategy(const Strategy &strategy_, const Blockchain &chain) {
+    journaler->logStrategyChange(chain.getTime(), strategy.get(), strategy_);
     totalMiningCost += strategy.get().miningStyle->resetMiningCost(*this, chain, _lastCostUpdate);
     strategy = strategy_;
     _lastCostUpdate = chain.getTime();
@@ -50,6 +61,7 @@ void Miner::changeStrategy(const Strategy &strategy_, const Blockchain &chain) {
 }
 
 void Miner::finalize(Blockchain &blockchain) {
+    journaler->logFinalize(blockchain.getTime(), blocksMinedTotal);
     totalMiningCost += strategy.get().miningStyle->resetMiningCost(*this, blockchain, _lastCostUpdate);
     _lastCostUpdate = blockchain.getTime();
     
@@ -78,6 +90,8 @@ std::unique_ptr<Block> Miner::miningPhase(Blockchain &chain) {
     
     _nextMiningTime = strategy.get().miningStyle->nextMiningTime(chain, *this);
     
+    journaler->logMiningResult(chain.getTime(), block != nullptr, block.get(), params.hashRate);
+
     if (block) {
         blocksMinedTotal++;
         if (strategy.get().publisher->withholdsBlocks()) {
@@ -93,10 +107,13 @@ std::unique_ptr<Block> Miner::miningPhase(Blockchain &chain) {
 }
 
 std::vector<std::unique_ptr<Block>> Miner::broadcastPhase(const Blockchain &chain) {
-    assert(unbroadcastBlocks.size() > 0);
+    if (unbroadcastBlocks.empty()) {
+        return std::vector<std::unique_ptr<Block>>();
+    }
     std::vector<std::unique_ptr<Block>> blocks;
     auto &publisher = strategy.get().publisher;
     auto blocksToPublish = publisher->publishBlocks(chain, *this, unbroadcastBlocks);
+    journaler->logPublishingAction(chain.getTime(), blocksToPublish.size(), publisher->withholdsBlocks());
     waitingForBroadcast = !unbroadcastBlocks.empty();
     for (auto &block : blocksToPublish) {
         block->broadcast(chain.getTime() + params.networkDelay);

@@ -1,2 +1,9 @@
 *.o
 
+journals/
+test-0/
+*.txt
+strat
+selfish
+BlockSim/*.o
+StratSim/*.o

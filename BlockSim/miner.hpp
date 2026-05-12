@@ -10,6 +10,7 @@
 #define miner_hpp
 
 #include "minerParameters.h"
+#include "journaler.hpp"
 
 #include <queue>
 #include <memory>
@@ -23,6 +24,7 @@ class Miner {
 private:
     BlockCount blocksMinedTotal;
     std::vector<std::unique_ptr<Block>> unbroadcastBlocks;
+    std::unique_ptr<Journaler> journaler;
     std::reference_wrapper<const Strategy> strategy;
     
     Value totalMiningCost;
