@@ -20,8 +20,10 @@
 
 #include <cassert>
 #include <iostream>
+#include <sys/stat.h>
 
 GameResult runGame(MinerGroup &minerGroup, Blockchain &blockchain, GameSettings gameSettings) {
+    mkdir("journals", 0775);
     
     GAMEINFO("Players:" << std::endl << minerGroup);
     
